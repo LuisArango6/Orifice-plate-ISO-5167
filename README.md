@@ -2,7 +2,7 @@
 
 CFD validation of an orifice plate discharge coefficient (Cd) against ISO 5167-2 (Reader-Harris/Gallagher) for an oil & gas water-injection metering case. 2D axisymmetric RANS in ANSYS Fluent, mesh independence study with GCI, 4" line, β = 0.6, flange taps, Re 5×10⁴–5×10⁵.
 
-> **Status:** 🚧 Work in progress — Phase 1 (geometry, mesh and mesh independence) complete. A transient start-up run is also done. Next: Phase 2, Cd across the Reynolds range.
+> **Status:** 🚧 Work in progress — Phases 1 and 2 complete: mesh independence (GCI) and Cd at four Reynolds numbers. A transient start-up run is also done. Next: finding the source of the low-Reynolds bias (inlet profile, turbulence model).
 
 ## The question
 
@@ -29,7 +29,7 @@ All parameters are within the ISO 5167-2:2003 limits of use for flange tappings.
 - **Domain:** 2D axisymmetric fluid region, 10D upstream and 20D downstream of the plate (see [`geometry/`](geometry/)).
 - **Solver:** ANSYS Fluent 2026 R1 (Student), pressure-based coupled solver, second-order spatial discretization, steady state.
 - **Turbulence:** k-ω SST (baseline), with a second model for sensitivity.
-- **Near-wall resolution:** inflation on the pipe and plate walls only, first layer 0.02 mm, 15 layers. Maximum y⁺ at Re_D = 1×10⁵: 1.25–1.6 on the pipe wall and 3.3–3.9 on the plate, inside the viscous sublayer (y⁺ < 5).
+- **Near-wall resolution:** inflation on the pipe and plate walls only, first layer 0.02 mm, 15 layers (Re_D ≤ 1×10⁵). At Re_D = 3×10⁵ and 5×10⁵ the first layer is thinner, so the maximum y⁺ stays below 5 on all walls, inside the viscous sublayer.
 - **Mesh independence:** four meshes refined with a ratio of about 1.3, discretization uncertainty with the Grid Convergence Index (Celik et al., 2008).
 - **Cd from CFD:** flow rate imposed at the inlet, ΔP read at the flange tap locations, Cd = V·√(1−β⁴) / (β²·√(2ΔP/ρ)).
 - **Reference:** RHG equation, implemented in [`postprocessing/rhg_cd.py`](postprocessing/rhg_cd.py) and cross-checked against the open-source [`fluids`](https://fluids.readthedocs.io) library.
@@ -44,6 +44,27 @@ Reference values for this case:
 | 5×10⁵ | 4.9062 | 0.60693 |
 
 ## Results so far
+
+### Main result: Cd across the Reynolds range
+
+![Cd vs Re](results/Cd_vs_Re.png)
+
+All four runs use the fine mesh (R03: global size 1.45 mm, edge sizing 0.72 mm). Only the inflation changes, to keep y⁺ < 5 as the velocity increases.
+
+| Run | Re_D | First layer / layers | Cells | Max. y⁺ (plate) | ΔP [Pa] | Cd (CFD) | Cd (RHG) | Error |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| R04 | 5×10⁴ | 0.02 mm / 15 | 104 613 | 2.12 | 2 078 | 0.62315 | 0.61377 | +1.53 % |
+| R03 | 1×10⁵ | 0.02 mm / 15 | 104 613 | 3.60 | 8 412 | 0.61942 | 0.61082 | +1.41 % |
+| R05 | 3×10⁵ | 0.008 mm / 20 | 115 574 | 3.31 | 77 658 | 0.61158 | 0.60787 | +0.61 % |
+| R06 | 5×10⁵ | 0.005 mm / 22 | 119 940 | 3.04 | 217 819 | 0.60862 | 0.60693 | +0.28 % |
+
+**Reading:**
+
+- The CFD follows the trend of the standard (Cd falls as Re rises), but with a steeper slope. It overestimates Cd at every Reynolds number tested.
+- The bias drops steadily from +1.5 % at Re_D = 5×10⁴ to +0.3 % at Re_D = 5×10⁵. Only the highest-Reynolds point falls inside the ±0.5 % uncertainty of the RHG equation.
+- The bias is largest where the boundary layer approaching the plate is thickest (low Re). That points to the uniform inlet profile and the turbulence model as the most likely sources, which is the next step.
+- R05 and R06 use a thinner first layer than R03 and R04. y⁺ on the plate is comparable in all four runs (2.1–3.6), but a control run at Re_D = 1×10⁵ on the R05 mesh is planned to confirm that the inflation change does not affect Cd.
+
 
 ### Mesh independence (Re_D = 1×10⁵, k-ω SST)
 
@@ -108,7 +129,8 @@ The full simulation log, with mesh statistics, tap pressures, Cd and error for e
 - [x] Phase 0 — Setup: repository, simulation log, reference correlation
 - [x] Phase 1 — Geometry and mesh, mesh independence study (GCI)
 - [x] Transient start-up run and flow animations
-- [ ] Phase 2 — Simulations at four Reynolds numbers and Cd validation (thinner first layer at Re_D = 3×10⁵ and 5×10⁵ to keep y⁺ < 5)
+- [x] Phase 2 — Simulations at four Reynolds numbers and Cd validation
+- [ ] Control run (Re_D = 1×10⁵ on the R05 mesh) and source of the low-Reynolds bias: developed inlet profile, second turbulence model
 - [ ] Phase 3 — Report and results summary
 - [ ] Phase 4 — Possible extension: upstream elbow installation effects
 
